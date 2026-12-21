@@ -9,7 +9,7 @@ pool:
 
 variables:
   terraformWorkingDirectory: '$(System.DefaultWorkingDirectory)/infrastructure/environment/dev'
-  azureServiceConnection: 'Azure subscription 1(61888704-f51d-406c-ba6d-42316383a6e3)'
+  azureServiceConnection: 'Nextops-1'
 
 stages:
 
