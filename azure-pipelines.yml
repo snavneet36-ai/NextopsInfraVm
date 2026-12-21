@@ -1,0 +1,174 @@
+
+trigger:
+  - main
+
+pool:
+  name: Nextops
+  demands:
+    - Agent.Name -equals NAVNEET_SINGH
+
+variables:
+  terraformWorkingDirectory: '$(System.DefaultWorkingDirectory)/infrastructure/environment/dev'
+  azureServiceConnection: 'Azure subscription 1(61888704-f51d-406c-ba6d-42316383a6e3)'
+
+stages:
+
+# --------------------------------
+# Stage 1: Terraform Initialization
+# --------------------------------
+- stage: Initial_Code_Scan
+  displayName: Initial Code Scanning
+
+  jobs:
+  - job: Terraform_Validation
+    displayName: Terraform Init and Validate
+
+    steps:
+    - task: TerraformTask@5
+      displayName: Terraform Init
+      inputs:
+        provider: azurerm
+        command: init
+        workingDirectory: '$(terraformWorkingDirectory)'
+        backendServiceArm: '$(azureServiceConnection)'
+        backendAzureRmResourceGroupName: 'Nextops'
+        backendAzureRmStorageAccountName: 'nextops123'
+        backendAzureRmContainerName: 'pipeline'
+        backendAzureRmKey: 'nextops-dev.tfstate'
+
+    - powershell: |
+        terraform fmt -check -recursive "$(terraformWorkingDirectory)"
+      displayName: Terraform Format Check
+
+    - task: TerraformTask@5
+      displayName: Terraform Validate
+      inputs:
+        provider: azurerm
+        command: validate
+        workingDirectory: '$(terraformWorkingDirectory)'
+
+
+# --------------------------------
+# Stage 2: Security Scanning
+# --------------------------------
+- stage: Security_Scan
+  displayName: Infrastructure Security Scanning
+  dependsOn: Initial_Code_Scan
+
+  jobs:
+  - job: Security_Tools
+    displayName: Run Security Scanners
+
+    steps:
+
+    - powershell: |
+        tflint --init
+        tflint --recursive
+      displayName: TFLint Scan
+      continueOnError: true
+
+    - powershell: |
+        checkov -d "$(System.DefaultWorkingDirectory)/infrastructure" --framework terraform
+      displayName: Checkov Scan
+      continueOnError: true
+
+    - powershell: |
+        tfsec "$(System.DefaultWorkingDirectory)/infrastructure"
+      displayName: tfsec Scan
+      continueOnError: true
+
+    - powershell: |
+        gitleaks detect --source "$(System.DefaultWorkingDirectory)" --no-git
+      displayName: Gitleaks Scan
+      continueOnError: true
+
+    - powershell: |
+        trivy config "$(System.DefaultWorkingDirectory)/infrastructure"
+      displayName: Trivy IaC Scan
+      continueOnError: true
+
+
+# --------------------------------
+# Stage 3: Terraform Plan
+# --------------------------------
+- stage: Terraform_Plan
+  displayName: Terraform Plan
+  dependsOn: Security_Scan
+
+  jobs:
+  - job: Plan
+    displayName: Generate Terraform Plan
+
+    steps:
+    - task: TerraformTask@5
+      displayName: Terraform Init
+      inputs:
+        provider: azurerm
+        command: init
+        workingDirectory: '$(terraformWorkingDirectory)'
+        backendServiceArm: '$(azureServiceConnection)'
+        backendAzureRmResourceGroupName: 'Nextops'
+        backendAzureRmStorageAccountName: 'nextops123'
+        backendAzureRmContainerName: 'pipeline'
+        backendAzureRmKey: 'nextops-dev.tfstate'
+
+    - task: TerraformTask@5
+      displayName: Terraform Plan
+      inputs:
+        provider: azurerm
+        command: plan
+        workingDirectory: '$(terraformWorkingDirectory)'
+        environmentServiceNameAzureRM: '$(azureServiceConnection)'
+        commandOptions: '-out=tfplan'
+
+
+# --------------------------------
+# Stage 4: Manual Approval
+# --------------------------------
+- stage: Manual_Approval
+  displayName: Manual Approval
+  dependsOn: Terraform_Plan
+
+  jobs:
+  - job: Approval
+    displayName: Wait for Approval
+    pool: server
+
+    steps:
+    - task: ManualValidation@1
+      timeoutInMinutes: 1440
+      inputs:
+        notifyUsers: ''
+        instructions: 'Please review the Terraform Plan and approve infrastructure deployment.'
+        onTimeout: reject
+
+
+# --------------------------------
+# Stage 5: Terraform Apply
+# --------------------------------
+- stage: Terraform_Apply
+  displayName: Terraform Apply
+  dependsOn: Manual_Approval
+
+  jobs:
+  - job: Apply
+    displayName: Apply Infrastructure
+
+    steps:
+    - task: TerraformTask@5
+      displayName: Terraform Init
+      inputs:
+        provider: azurerm
+        command: init
+        workingDirectory: '$(terraformWorkingDirectory)'
+        backendServiceArm: '$(azureServiceConnection)'
+        backendAzureRmResourceGroupName: 'Nextops'
+        backendAzureRmStorageAccountName: 'nextops123'
+        backendAzureRmContainerName: 'pipeline'
+        backendAzureRmKey: 'nextops-dev.tfstate'
+
+    - powershell: |
+        Write-Host "Applying the approved Terraform configuration"
+        terraform apply -auto-approve
+      displayName: Terraform Apply
+      workingDirectory: '$(terraformWorkingDirectory)'
