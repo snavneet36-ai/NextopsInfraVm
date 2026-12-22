@@ -24,6 +24,11 @@ stages:
     displayName: Terraform Init and Validate
 
     steps:
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: '1.12.0'
+
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -100,6 +105,12 @@ stages:
     displayName: Generate Terraform Plan
 
     steps:
+
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: '1.12.0'
+
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -112,6 +123,10 @@ stages:
         backendAzureRmContainerName: 'pipeline'
         backendAzureRmKey: 'nextops-dev.tfstate'
 
+    - powershell: |
+        New-Item -ItemType Directory -Force -Path "$(Build.ArtifactStagingDirectory)" | Out-Null
+      displayName: Create Plan Artifact Directory
+
     - task: TerraformTask@5
       displayName: Terraform Plan
       inputs:
@@ -119,7 +134,14 @@ stages:
         command: plan
         workingDirectory: '$(terraformWorkingDirectory)'
         environmentServiceNameAzureRM: '$(azureServiceConnection)'
-        commandOptions: '-out=tfplan'
+        commandOptions: '-out="$(Build.ArtifactStagingDirectory)/tfplan"'
+
+    - task: PublishPipelineArtifact@1
+      displayName: Publish Terraform Plan
+      inputs:
+        targetPath: '$(Build.ArtifactStagingDirectory)/tfplan'
+        artifact: 'tfplan'
+        publishLocation: pipeline
 
 
 # --------------------------------
@@ -155,6 +177,18 @@ stages:
     displayName: Apply Infrastructure
 
     steps:
+
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: '1.12.0'
+
+    - task: DownloadPipelineArtifact@2
+      displayName: Download Approved Terraform Plan
+      inputs:
+        artifact: 'tfplan'
+        path: '$(Pipeline.Workspace)/tfplan'
+
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -167,8 +201,11 @@ stages:
         backendAzureRmContainerName: 'pipeline'
         backendAzureRmKey: 'nextops-dev.tfstate'
 
-    - powershell: |
-        Write-Host "Applying the approved Terraform configuration"
-        terraform apply -auto-approve
-      displayName: Terraform Apply
-      workingDirectory: '$(terraformWorkingDirectory)'
+    - task: TerraformTask@5
+      displayName: Terraform Apply Approved Plan
+      inputs:
+        provider: azurerm
+        command: apply
+        workingDirectory: '$(terraformWorkingDirectory)'
+        environmentServiceNameAzureRM: '$(azureServiceConnection)'
+        commandOptions: '-auto-approve "$(Pipeline.Workspace)/tfplan/tfplan"'
