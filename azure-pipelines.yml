@@ -10,7 +10,7 @@ pool:
 variables:
   terraformWorkingDirectory: '$(System.DefaultWorkingDirectory)/Environment/Dev'
   azureServiceConnection: 'Nextops-1'
-  terraformExe: 'C:\agent\_work\_tool\terraform\1.12.0\x64\terraform.exe'
+  terraformExe: 'C:\agent\_work\_tool\terraform\1.17.3\x64\terraform.exe'
 
 stages:
 
@@ -28,7 +28,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: Install Terraform
       inputs:
-        terraformVersion: '1.12.0'
+        terraformVersion: '1.17.3'
 
     - powershell: |
         Write-Host "Checking Terraform installation..."
@@ -138,7 +138,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: Install Terraform
       inputs:
-        terraformVersion: '1.12.0'
+        terraformVersion: '1.17.3'
 
     - powershell: |
         Write-Host "Checking Terraform installation..."
@@ -232,7 +232,7 @@ stages:
     - task: TerraformInstaller@1
       displayName: Install Terraform
       inputs:
-        terraformVersion: '1.12.0'
+        terraformVersion: '1.17.3'
 
     - powershell: |
         Write-Host "Checking Terraform installation..."
