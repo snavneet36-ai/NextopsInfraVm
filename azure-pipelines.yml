@@ -121,6 +121,7 @@ stages:
       continueOnError: true
 
 
+
 # --------------------------------
 # Stage 3: Terraform Plan
 # --------------------------------
@@ -141,30 +142,8 @@ stages:
 
     - powershell: |
         Write-Host "Checking Terraform installation..."
-
-        $terraformPath = "$(terraformExe)"
-
-        if (Test-Path $terraformPath) {
-            Write-Host "Terraform executable found."
-            Get-Item $terraformPath | Format-List FullName, Length
-            & $terraformPath version
-
-            if ($LASTEXITCODE -ne 0) {
-                throw "Terraform executable failed to run."
-            }
-        }
-        else {
-            Write-Host "Terraform executable NOT found."
-            Get-ChildItem "$(Agent.ToolsDirectory)\terraform" -Recurse -ErrorAction Continue |
-                Select-Object FullName
-            throw "Terraform installation is missing or incomplete."
-        }
+        terraform version
       displayName: Verify Terraform Installation
-
-    - task: TerraformInstaller@1
-      displayName: Install Terraform
-      inputs:
-        terraformVersion: 'latest'
 
     - task: TerraformTask@5
       displayName: Terraform Init
@@ -179,8 +158,12 @@ stages:
         backendAzureRmKey: 'nextops-dev.tfstate'
 
     - powershell: |
-        New-Item -ItemType Directory -Force -Path "$(Build.ArtifactStagingDirectory)" | Out-Null
-      displayName: Create Plan Artifact Directory
+        $planDirectory = "$(Build.ArtifactStagingDirectory)\tfplan"
+
+        New-Item -ItemType Directory -Force -Path $planDirectory | Out-Null
+
+        Write-Host "Plan directory created: $planDirectory"
+      displayName: Create Plan Directory
 
     - task: TerraformTask@5
       displayName: Terraform Plan
@@ -189,7 +172,19 @@ stages:
         command: plan
         workingDirectory: '$(terraformWorkingDirectory)'
         environmentServiceNameAzureRM: '$(azureServiceConnection)'
-        commandOptions: '-out="$(Build.ArtifactStagingDirectory)/tfplan'
+        commandOptions: '-out="$(Build.ArtifactStagingDirectory)/tfplan/tfplan"'
+
+    - powershell: |
+        $planFile = "$(Build.ArtifactStagingDirectory)\tfplan\tfplan"
+
+        if (Test-Path $planFile) {
+            Write-Host "Terraform Plan file successfully generated."
+            Get-Item $planFile | Format-List FullName, Length
+        }
+        else {
+            throw "Terraform plan file was not generated."
+        }
+      displayName: Verify Terraform Plan File
 
     - task: PublishPipelineArtifact@1
       displayName: Publish Terraform Plan
@@ -197,6 +192,7 @@ stages:
         targetPath: '$(Build.ArtifactStagingDirectory)/tfplan'
         artifact: 'tfplan'
         publishLocation: pipeline
+
 
 
 # --------------------------------
