@@ -8,7 +8,7 @@ pool:
     - Agent.Name -equals NAVNEET_SINGH
 
 variables:
-  terraformWorkingDirectory: '$(System.DefaultWorkingDirectory)/infrastructure/environment/dev'
+  terraformWorkingDirectory: '$(System.DefaultWorkingDirectory)/Environment/Dev'
   azureServiceConnection: 'Nextops-1'
   terraformExe: 'C:\agent\_work\_tool\terraform\1.12.0\x64\terraform.exe'
 
