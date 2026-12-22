@@ -52,6 +52,11 @@ stages:
         }
       displayName: Verify Terraform Installation
 
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: 'latest'
+
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -156,6 +161,11 @@ stages:
         }
       displayName: Verify Terraform Installation
 
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: 'latest'
+
     - task: TerraformTask@5
       displayName: Terraform Init
       inputs:
@@ -255,6 +265,11 @@ stages:
       inputs:
         artifact: 'tfplan'
         path: '$(Pipeline.Workspace)/tfplan'
+
+    - task: TerraformInstaller@1
+      displayName: Install Terraform
+      inputs:
+        terraformVersion: 'latest'
 
     - task: TerraformTask@5
       displayName: Terraform Init
