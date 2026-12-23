@@ -27,3 +27,4 @@ terraform.rc
 
 # Lock file (optional: remove if you want to commit .terraform.lock.hcl)
 .terraform.lock.hcl
+*azure-pipelines.yml
